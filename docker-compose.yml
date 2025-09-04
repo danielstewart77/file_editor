@@ -1,0 +1,31 @@
+version: '3.9'
+services:
+  backend:
+    container_name: file-api
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    ports:
+      - "7779:7779"
+    networks:
+      - file-net
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - /home/daniel/:/home/daniel/
+  frontend:
+    container_name: file-web
+    restart: unless-stopped
+    build:
+      context: ./file-editor-frontend
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "4200:80"
+    networks:
+      - file-net
+    depends_on:
+      - backend
+networks:
+  file-net:
+    driver: bridge

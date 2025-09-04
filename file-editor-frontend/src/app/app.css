@@ -1,0 +1,45 @@
+.app-container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #1a1a1a;
+}
+
+.app-header {
+  background: #2d3748;
+  color: #e0e0e0;
+  padding: 16px 24px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.app-main {
+  flex: 1;
+  padding: 20px;
+  overflow: hidden;
+  background: #1a1a1a;
+}
+
+.panel-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+}
+
+.top-panel {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.bottom-panel {
+  flex: 1;
+  overflow: hidden;
+  width: 100%;
+}

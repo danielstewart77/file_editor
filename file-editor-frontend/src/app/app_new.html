@@ -1,0 +1,19 @@
+<div class="app-container">
+  <header class="app-header">
+    <h1>{{ title }}</h1>
+  </header>
+  
+  <main class="app-main">
+    <div class="panel-container">
+      <div class="left-panel">
+        <app-file-picker></app-file-picker>
+      </div>
+      
+      <div class="right-panel">
+        <app-file-editor></app-file-editor>
+      </div>
+    </div>
+  </main>
+</div>
+
+<router-outlet />

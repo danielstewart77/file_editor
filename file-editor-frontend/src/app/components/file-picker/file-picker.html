@@ -1,0 +1,97 @@
+<div class="file-picker accordion">
+  <div class="accordion-header" (click)="toggleAccordion()">
+    <h3>
+      <span class="accordion-icon" [class.collapsed]="isCollapsed">▼</span>
+      File Picker
+      <span *ngIf="isCollapsed && getSelectedFile()" class="selected-file-name">
+        - {{ getSelectedFileName() }}
+      </span>
+    </h3>
+  </div>
+
+  <div class="accordion-content" [class.collapsed]="isCollapsed">
+    <div class="file-path-container">
+      <input 
+        type="text" 
+        [(ngModel)]="currentPath" 
+        placeholder="File path..." 
+        class="file-path-input"
+        readonly>
+      <button (click)="browse()" class="browse-btn">Browse</button>
+      <button 
+        (click)="selectFile(currentPath)" 
+        [disabled]="!currentPath"
+        class="select-btn">Select</button>
+    </div>
+
+    <div class="action-buttons">
+      <button (click)="showCreateFileDialog()" class="action-btn create-file-btn">
+        📄 New File
+      </button>
+      <button (click)="showCreateDirectoryDialog()" class="action-btn create-dir-btn">
+        📁 New Folder
+      </button>
+    </div>
+
+    <div class="file-list-container">
+      <div *ngIf="loading" class="loading">Loading...</div>
+      
+      <div *ngIf="error" class="error">{{ error }}</div>
+      
+      <div *ngIf="!loading && !error" class="file-list">
+        <div *ngIf="currentPath" class="file-item directory" (click)="goBack()">
+          <span class="file-icon">📁</span>
+          <span class="file-name">.. (Go Back)</span>
+        </div>
+        
+        <div 
+          *ngFor="let file of files" 
+          class="file-item"
+          [class.directory]="file.isDirectory"
+          [class.file]="!file.isDirectory"
+          [class.selected]="file.path === getSelectedFile()"
+          (click)="onFileClick(file)">
+          <span class="file-icon">{{ file.isDirectory ? '📁' : '📄' }}</span>
+          <span class="file-name">{{ file.name }}</span>
+          <button 
+            class="delete-btn" 
+            (click)="deleteItem(file, $event)"
+            title="Delete {{ file.isDirectory ? 'folder' : 'file' }}">
+            🗑️
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Dialog -->
+<div *ngIf="showCreateDialog" class="dialog-overlay">
+  <div class="dialog">
+    <div class="dialog-header">
+      <h4>Create New {{ createDialogType === 'file' ? 'File' : 'Directory' }}</h4>
+    </div>
+    <div class="dialog-content">
+      <div class="form-group">
+        <label>Name:</label>
+        <input 
+          type="text" 
+          [(ngModel)]="newItemName" 
+          placeholder="Enter {{ createDialogType === 'file' ? 'file' : 'directory' }} name..."
+          class="dialog-input"
+          (keydown.enter)="confirmCreate()"
+          (keydown.escape)="cancelCreate()">
+      </div>
+      <div *ngIf="currentPath" class="current-path">
+        Location: {{ currentPath }}/
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button (click)="cancelCreate()" class="cancel-btn">Cancel</button>
+      <button 
+        (click)="confirmCreate()" 
+        [disabled]="!newItemName.trim()"
+        class="confirm-btn">Create</button>
+    </div>
+  </div>
+</div>
