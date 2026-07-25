@@ -12,8 +12,18 @@ services:
       - file-net
     environment:
       - PYTHONUNBUFFERED=1
+      - AUTH_SERVICE_URL=http://192.168.4.64:8600
+      # Must equal auth-service's AUTH_COOKIE_DOMAIN so the same login
+      # covers every personal site.
+      - FILE_EDITOR_COOKIE_DOMAIN=sparktobloom.com
     volumes:
       - /home/daniel/:/home/daniel/
+    labels:
+      dashboard.enable: "true"
+      dashboard.name: "File Editor API"
+      dashboard.type: "api"
+      dashboard.icon: "file-code"
+      dashboard.category: "Tools"
   frontend:
     container_name: file-web
     restart: unless-stopped
@@ -26,6 +36,12 @@ services:
       - file-net
     depends_on:
       - backend
+    labels:
+      dashboard.enable: "true"
+      dashboard.name: "File Editor"
+      dashboard.type: "web"
+      dashboard.icon: "file-edit"
+      dashboard.category: "Tools"
 networks:
   file-net:
     driver: bridge

@@ -1,4 +1,7 @@
 export const environment = {
   production: true,
-  apiUrl: 'http://192.168.4.64:7779'
+  // Same-origin: nginx proxies /api/* to the backend container. Cross-origin
+  // to a private LAN IP would only work for browsers on the LAN, breaking
+  // the site for anyone reaching it through file.sparktobloom.com.
+  apiUrl: ''
 };

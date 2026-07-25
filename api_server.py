@@ -1,14 +1,18 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Optional
 import os
 import logging
 import uvicorn
+import shutil
+
+import auth
 from file_system import (
-    list_directory_contents, 
-    read_file, 
-    create_file, 
+    list_directory_contents,
+    read_file,
+    create_file,
     make_directory,
     remove_file_or_directory,
     file_exists,
@@ -61,9 +65,45 @@ class FileContentResponse(BaseModel):
 class FileExistsResponse(BaseModel):
     exists: bool
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/login")
+async def login(body: LoginRequest):
+    """Called directly by the static login page (not the Angular app) — this
+    process holds full read/write access to /home/daniel/, so every file
+    route below requires a session before this endpoint existed."""
+    try:
+        result = auth.login(body.username, body.password)
+    except auth.LoginFailed as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=401)
+    response = JSONResponse({"ok": True})
+    auth.set_session_cookie(response, result["token"])
+    return response
+
+
+@app.post("/logout")
+async def logout(request: Request):
+    token = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    auth.revoke(token)
+    response = JSONResponse({"ok": True})
+    auth.clear_session_cookie(response)
+    return response
+
+
+@app.get("/auth/verify")
+async def auth_verify(user: dict = Depends(auth.require_auth)):
+    """nginx auth_request target — status code is all that matters here."""
+    del user
+    return {"ok": True}
+
+
 @app.get("/api/files/list", response_model=List[FileItem])
-async def list_files(path: str = ""):
+async def list_files(path: str = "", user: dict = Depends(auth.require_auth)):
     """List files and directories in the specified path."""
+    del user
     try:
         if not path:
             path = ALLOWED_DIRS[0]
@@ -102,8 +142,9 @@ async def list_files(path: str = ""):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/files/read", response_model=FileContentResponse)
-async def read_file_endpoint(file_path: str):
+async def read_file_endpoint(file_path: str, user: dict = Depends(auth.require_auth)):
     """Read the content of a file."""
+    del user
     try:
         content = read_file(file_path)
         return FileContentResponse(content=content)
@@ -116,8 +157,9 @@ async def read_file_endpoint(file_path: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/files/save", response_model=ResponseMessage)
-async def save_file_endpoint(request: SaveFileRequest):
+async def save_file_endpoint(request: SaveFileRequest, user: dict = Depends(auth.require_auth)):
     """Save content to a file."""
+    del user
     try:
         abs_path = os.path.abspath(request.file_path)
         if not is_allowed(abs_path):
@@ -136,8 +178,9 @@ async def save_file_endpoint(request: SaveFileRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/files/create", response_model=ResponseMessage)
-async def create_file_endpoint(request: CreateFileRequest):
+async def create_file_endpoint(request: CreateFileRequest, user: dict = Depends(auth.require_auth)):
     """Create a new empty file."""
+    del user
     try:
         result = create_file(request.file_path)
         return ResponseMessage(message=result)
@@ -148,8 +191,9 @@ async def create_file_endpoint(request: CreateFileRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/files/mkdir", response_model=ResponseMessage)
-async def create_directory_endpoint(request: CreateDirectoryRequest):
+async def create_directory_endpoint(request: CreateDirectoryRequest, user: dict = Depends(auth.require_auth)):
     """Create a new directory."""
+    del user
     try:
         log.info(f"Creating directory: {request.dir_path}")
         result = make_directory(request.dir_path)
@@ -163,8 +207,9 @@ async def create_directory_endpoint(request: CreateDirectoryRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/api/files/delete", response_model=ResponseMessage)
-async def delete_item_endpoint(request: DeleteRequest):
+async def delete_item_endpoint(request: DeleteRequest, user: dict = Depends(auth.require_auth)):
     """Delete a file or directory."""
+    del user
     try:
         result = remove_file_or_directory(request.path, request.recursive)
         return ResponseMessage(message=result)
@@ -177,8 +222,9 @@ async def delete_item_endpoint(request: DeleteRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/files/exists", response_model=FileExistsResponse)
-async def check_file_exists(file_path: str):
+async def check_file_exists(file_path: str, user: dict = Depends(auth.require_auth)):
     """Check if a file or directory exists."""
+    del user
     try:
         exists = file_exists(file_path)
         return FileExistsResponse(exists=exists)
@@ -192,6 +238,51 @@ async def check_file_exists(file_path: str):
 async def health_check():
     """Health check endpoint."""
     return {"status": "healthy"}
+
+@app.post("/api/files/upload", response_model=ResponseMessage)
+async def upload_file(
+    file: UploadFile = File(...),
+    directory_path: str = Form(""),
+    user: dict = Depends(auth.require_auth),
+):
+    """Upload a file to the specified directory."""
+    del user
+    try:
+        # Use current directory if no path specified
+        if not directory_path:
+            directory_path = ALLOWED_DIRS[0]
+        
+        abs_dir_path = os.path.abspath(directory_path)
+        if not is_allowed(abs_dir_path):
+            raise HTTPException(status_code=403, detail="Access denied")
+        
+        # Create directory if it doesn't exist
+        os.makedirs(abs_dir_path, exist_ok=True)
+        
+        # Create the full file path
+        file_path = os.path.join(abs_dir_path, file.filename)
+        
+        # Check if file already exists
+        if os.path.exists(file_path):
+            # Add a number suffix to avoid overwriting
+            base_name, ext = os.path.splitext(file.filename)
+            counter = 1
+            while os.path.exists(file_path):
+                new_filename = f"{base_name}_{counter}{ext}"
+                file_path = os.path.join(abs_dir_path, new_filename)
+                counter += 1
+        
+        # Save the uploaded file
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        return ResponseMessage(message=f"File uploaded successfully: {os.path.basename(file_path)}")
+        
+    except Exception as e:
+        log.error(f"Error uploading file: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        file.file.close()
 
 if __name__ == "__main__":
     log.info("Starting FastAPI server on http://192.168.4.64:7779")

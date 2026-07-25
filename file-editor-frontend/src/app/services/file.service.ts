@@ -17,7 +17,9 @@ export interface SaveResponse {
   providedIn: 'root'
 })
 export class FileService {
-  private readonly apiUrl = environment.apiUrl || 'http://192.168.4.64:7779';
+  // Empty string is a valid, deliberate value (same-origin in production) —
+  // only fall back when the key is genuinely absent from the environment.
+  private readonly apiUrl = environment.apiUrl ?? 'http://192.168.4.64:7779';
   
   // State management for selected file
   private selectedFileSubject = new BehaviorSubject<string | null>(null);
@@ -119,5 +121,16 @@ export class FileService {
     return this.http.delete<{ message: string }>(`${this.apiUrl}/api/files/delete`, {
       body: { path, recursive }
     });
+  }
+
+  /**
+   * Upload file to directory
+   */
+  uploadFile(file: File, directoryPath: string = ''): Observable<{ message: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('directory_path', directoryPath);
+    
+    return this.http.post<{ message: string }>(`${this.apiUrl}/api/files/upload`, formData);
   }
 }
