@@ -17,9 +17,8 @@ export interface SaveResponse {
   providedIn: 'root'
 })
 export class FileService {
-  // Empty string is a valid, deliberate value (same-origin in production) —
-  // only fall back when the key is genuinely absent from the environment.
-  private readonly apiUrl = environment.apiUrl ?? 'http://192.168.4.64:7779';
+  // Empty string means same-origin: nginx proxies /api/* to the backend.
+  private readonly apiUrl = environment.apiUrl;
   
   // State management for selected file
   private selectedFileSubject = new BehaviorSubject<string | null>(null);

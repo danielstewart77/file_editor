@@ -1,18 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { FileEditor } from './file-editor';
+import { FileEditorComponent } from './file-editor';
 
-describe('FileEditor', () => {
-  let component: FileEditor;
-  let fixture: ComponentFixture<FileEditor>;
+describe('FileEditorComponent', () => {
+  let component: FileEditorComponent;
+  let fixture: ComponentFixture<FileEditorComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FileEditor]
-    })
-    .compileComponents();
+      imports: [FileEditorComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()]
+    }).compileComponents();
 
-    fixture = TestBed.createComponent(FileEditor);
+    fixture = TestBed.createComponent(FileEditorComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
