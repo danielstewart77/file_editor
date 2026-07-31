@@ -25,7 +25,7 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger(__name__)
 
 # Create the FastAPI app
-app = FastAPI(title="File Editor API", version="1.0.0")
+app = FastAPI(title="File Editor API", version="1.0.0", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Add CORS middleware
 app.add_middleware(
